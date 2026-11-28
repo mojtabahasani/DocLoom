@@ -7,6 +7,15 @@
   "bin": {
     "docloom": "./bin/docloom.mjs"
   },
+  "files": [
+    "bin",
+    "dist/pwa",
+    "server",
+    "src",
+    "README.md",
+    "LICENSE",
+    "SECURITY.md"
+  ],
   "description": "DocLoom — Offline-first Markdown & bidirectional document studio, single-file HTML/PWA/DOCX/PDF compiler, and zero-dependency OLE2/BIFF8/XLSX/FastReport engine",
   "homepage": "https://mojtabahasani.github.io/DocLoom/",
   "repository": {

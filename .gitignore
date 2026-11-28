@@ -12,3 +12,8 @@ tests/صبا/
 
 # Arena sketches: ideas only, never built from, never committed.
 Sample-arena/
+
+# Local campaign and work tracking (kept private)
+docs/work/
+scripts/generate-og.mjs
+

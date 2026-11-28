@@ -11,6 +11,7 @@
 
   <p>
     <a href="https://mojtabahasani.github.io/DocLoom/"><img src="https://img.shields.io/badge/Live_Studio-Open_in_Browser-0f766e?style=flat&logo=googlechrome&logoColor=white" alt="Live Studio"></a>
+    <a href="https://www.npmjs.com/package/docloom"><img src="https://img.shields.io/npm/v/docloom.svg?style=flat&color=cb3837&logo=npm" alt="npm version"></a>
     <a href="https://github.com/mojtabahasani/DocLoom/actions/workflows/ci.yml"><img src="https://github.com/mojtabahasani/DocLoom/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <a href="https://github.com/mojtabahasani/DocLoom/releases/tag/v1.5.0"><img src="https://img.shields.io/badge/Release-v1.5.0-632ce8.svg" alt="Release v1.5.0"></a>
     <a href="#run-tests--static-guards"><img src="https://img.shields.io/badge/Tests-407%20passing-1f6f5f.svg" alt="407 Tests Passing"></a>
