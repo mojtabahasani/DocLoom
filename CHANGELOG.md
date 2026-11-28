@@ -2,6 +2,12 @@
 
 All notable changes to **DocLoom** are documented in this file. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.4.1] — 2026-11-28
+
+### Added
+- **Live Browser Demo & Installable PWA on GitHub Pages (`.github/workflows/pages.yml`)**: Automated zero-backend deployment of the offline-capable PWA studio (`https://mojtabahasani.github.io/DocLoom/`) alongside direct standalone single-file HTML download (`DocLoom.html`).
+- **Agentic & Open-Source Governance (`AGENTS.md`, `SECURITY.md`, `CONTRIBUTING.md`, `.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md`)**: Documented coding-agent architectural invariants, parser/server security boundaries, private vulnerability disclosure channels, contributor guidelines, and structured issue/PR templates.
+
 ## [1.4.0] — 2026-11-20
 
 ### Added

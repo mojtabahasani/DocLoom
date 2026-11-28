@@ -1,0 +1,44 @@
+name: Bug Report
+description: Report a rendering, parser, export, bidirectional layout, or server bug
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report an issue in **DocLoom**!
+  - type: dropdown
+    id: area
+    attributes:
+      label: Component / Area
+      options:
+        - Markdown & Bidirectional (LTR/RTL) Preview
+        - Spreadsheet Parser (.xls BIFF8 / .xlsx / CSV)
+        - FastReport (.fp3) Spatial Table Engine
+        - Export (HTML / DOCX / PDF / Slides / PNG)
+        - Bilingual UI Localization (EN / FA)
+        - Library, Sync & Companion Server
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Minimal Markdown, sample file structure, or UI steps that trigger the issue.
+      placeholder: |
+        1. Open DocLoom in EN (or FA) mode
+        2. Paste or import ...
+        3. Click ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs. Actual Behavior
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment (Browser, OS, DocLoom Version)
+      placeholder: "e.g. Chrome 131 on macOS / Standalone DocLoom.html v1.4.1"

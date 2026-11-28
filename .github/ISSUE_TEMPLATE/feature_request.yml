@@ -1,0 +1,19 @@
+name: Feature Request
+description: Propose a new parser capability, export target, or studio enhancement
+title: "[Feat]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: What workflow or document format challenge are you solving?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe how it should work while respecting DocLoom's offline-first and < 900 KB bundle constraints.
+    validations:
+      required: true

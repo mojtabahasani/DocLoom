@@ -10,20 +10,23 @@
   </p>
 
   <p>
+    <a href="https://mojtabahasani.github.io/DocLoom/"><img src="https://img.shields.io/badge/Live_Studio-Open_in_Browser-0f766e?style=flat&logo=googlechrome&logoColor=white" alt="Live Studio"></a>
     <a href="https://github.com/mojtabahasani/DocLoom/actions/workflows/ci.yml"><img src="https://github.com/mojtabahasani/DocLoom/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-    <a href="https://github.com/mojtabahasani/DocLoom/releases/tag/v1.4.0"><img src="https://img.shields.io/badge/Release-v1.4.0-632ce8.svg" alt="Release v1.4.0"></a>
-    <a href="#run-tests--static-guards"><img src="https://img.shields.io/badge/Tests-400%20passing-1f6f5f.svg" alt="400 Tests Passing"></a>
+    <a href="https://github.com/mojtabahasani/DocLoom/releases/tag/v1.4.1"><img src="https://img.shields.io/badge/Release-v1.4.1-632ce8.svg" alt="Release v1.4.1"></a>
+    <a href="#run-tests--static-guards"><img src="https://img.shields.io/badge/Tests-404%20passing-1f6f5f.svg" alt="404 Tests Passing"></a>
     <a href="./build.mjs"><img src="https://img.shields.io/badge/Bundle-%3C%20900%20KB%20single--file-2e2a72.svg" alt="Single-File Bundle Under 900 KB"></a>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
   </p>
 
   <p>
+    <a href="https://mojtabahasani.github.io/DocLoom/"><strong>Launch Live Studio (PWA)</strong></a> •
+    <a href="https://mojtabahasani.github.io/DocLoom/DocLoom.html"><strong>Download Single HTML</strong></a> •
     <a href="#why-docloom">Why DocLoom?</a> •
     <a href="#pipeline-architecture">Pipeline Architecture</a> •
     <a href="#format-matrix">Format Matrix</a> •
-    <a href="#key-engineering-highlights">Highlights</a> •
     <a href="#quick-start">Quick Start</a> •
-    <a href="#repository-structure">Structure</a>
+    <a href="./CONTRIBUTING.md">Contributing</a> •
+    <a href="./SECURITY.md">Security</a>
   </p>
 
   <br>
@@ -46,7 +49,7 @@ Most browser-based document studios break down when dealing with three real-worl
 2. **Legacy Binary & Coordinate-Based Reports:** Importing older binary `.xls` (OLE2 Compound File / BIFF8 records), messy SpreadsheetML exports, or FastReport `.fp3` prepared XML reports (which encode no explicit `<table>` structure—only raw `Left`/`Top`/`Width` memo coordinates) normally requires heavy server runtimes or proprietary desktop suites.
 3. **Zero-Telemetry, Non-Destructive Local Workflows:** Sensitive financial, technical, and administrative documents require a deterministic, archive-first local studio that runs 100% offline from `file://` or `127.0.0.1` and **never silently destroys user history**.
 
-DocLoom unifies all three into a compact, dependency-minimal codebase backed by **400 Node unit & integration tests**, **59 Playwright browser / WCAG 2.1 AA accessibility checks**, and **48 XSS sanitizer vectors**.
+DocLoom unifies all three into a compact, dependency-minimal codebase backed by **404 Node unit & integration tests**, **59 Playwright browser / WCAG 2.1 AA accessibility checks**, and **48 XSS sanitizer vectors**.
 
 ---
 
@@ -198,6 +201,14 @@ DocLoom/
 ├── tools/                    # Ledger reconciliation verifier & library deduplication tool
 └── tests/                    # 400 unit/server tests + Playwright E2E, XSS & axe-core suites
 ```
+
+---
+
+## Contributing, Agents & Security
+
+- **Contributor Guide:** See [CONTRIBUTING.md](./CONTRIBUTING.md) for local setup, design invariants, and pull request checks.
+- **Coding Agents (Codex / Copilot / Claude):** See [AGENTS.md](./AGENTS.md) for architecture boundaries, build/test commands, and static guardrail rules.
+- **Security Policy:** See [SECURITY.md](./SECURITY.md) for supported versions, parser/server threat boundaries, and private vulnerability reporting.
 
 ---
 
