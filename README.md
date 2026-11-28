@@ -12,8 +12,8 @@
   <p>
     <a href="https://mojtabahasani.github.io/DocLoom/"><img src="https://img.shields.io/badge/Live_Studio-Open_in_Browser-0f766e?style=flat&logo=googlechrome&logoColor=white" alt="Live Studio"></a>
     <a href="https://github.com/mojtabahasani/DocLoom/actions/workflows/ci.yml"><img src="https://github.com/mojtabahasani/DocLoom/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-    <a href="https://github.com/mojtabahasani/DocLoom/releases/tag/v1.4.1"><img src="https://img.shields.io/badge/Release-v1.4.1-632ce8.svg" alt="Release v1.4.1"></a>
-    <a href="#run-tests--static-guards"><img src="https://img.shields.io/badge/Tests-404%20passing-1f6f5f.svg" alt="404 Tests Passing"></a>
+    <a href="https://github.com/mojtabahasani/DocLoom/releases/tag/v1.5.0"><img src="https://img.shields.io/badge/Release-v1.5.0-632ce8.svg" alt="Release v1.5.0"></a>
+    <a href="#run-tests--static-guards"><img src="https://img.shields.io/badge/Tests-407%20passing-1f6f5f.svg" alt="407 Tests Passing"></a>
     <a href="./build.mjs"><img src="https://img.shields.io/badge/Bundle-%3C%20900%20KB%20single--file-2e2a72.svg" alt="Single-File Bundle Under 900 KB"></a>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
   </p>
@@ -37,7 +37,11 @@
 
 ---
 
-DocLoom compiles a modular vanilla ES module and CSS workspace into a completely self-contained, zero-CDN single HTML artifact (under `900 KB` with inlined WOFF2 fonts) alongside an installable Progressive Web App (`dist/pwa/`) and an optional pure-Node companion server (`server/`).
+DocLoom compiles a modular vanilla ES module and CSS workspace into a completely self-contained, zero-CDN single HTML artifact (under `900 KB` with inlined WOFF2 fonts) alongside an installable Progressive Web App (`dist/pwa/`), a cross-platform CLI (`bin/docloom.mjs`), and an optional pure-Node companion server (`server/`).
+
+| English (`LTR`) Live Studio | Persian (`RTL`) Live Studio |
+|---|---|
+| ![DocLoom English Studio](./docs/assets/docloom-studio-en.png) | ![DocLoom Persian Studio](./docs/assets/docloom-studio-fa.png) |
 
 ---
 
@@ -153,6 +157,15 @@ npm run build
 Build outputs:
 - `DocLoom.html` / `dist/DocLoom.html` — standalone single-file studio (open directly in any browser)
 - `dist/pwa/` — installable PWA bundle
+
+### Run via CLI (`npx` / Local Binary)
+```bash
+# Compile a Markdown file directly into a standalone bidirectional HTML document
+node ./bin/docloom.mjs build ./README.md -o ./out.html --theme green --title "DocLoom Overview"
+
+# Launch the local studio & companion server on http://127.0.0.1:7123
+node ./bin/docloom.mjs serve --port 7123
+```
 
 ### Run the Companion Server (Optional)
 ```bash

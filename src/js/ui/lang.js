@@ -40,6 +40,7 @@ const TEXT_SELECTORS = [
   ['#drop b', 'dropTitle'],
   ['#drop small', 'dropHint'],
   ['#pasteZone b', 'pasteTitle'],
+  ['#pasteZone small', 'pasteHint'],
   ['#dg-input .or', 'orText'],
   ['label[for="source"]', 'sourceLabel'],
   ['#cleanupBtn', 'cleanupBtn'],

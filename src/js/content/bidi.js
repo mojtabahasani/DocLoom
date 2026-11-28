@@ -55,6 +55,30 @@ function resolveDir(el) {
   return detectTextDir(blockText(el)) ?? detectTextDir(el.textContent);
 }
 
+const CALLOUT_LABELS = {
+  'callout-note': { ltr: 'Note', rtl: 'نکته' },
+  'callout-tip': { ltr: 'Tip', rtl: 'راهنما' },
+  'callout-important': { ltr: 'Important', rtl: 'مهم' },
+  'callout-warning': { ltr: 'Warning', rtl: 'هشدار' },
+  'callout-caution': { ltr: 'Caution', rtl: 'خطر' },
+};
+const KNOWN_CALLOUT_TEXTS = new Set(['Note', 'نکته', 'Tip', 'راهنما', 'Important', 'مهم', 'Warning', 'هشدار', 'Caution', 'خطر']);
+
+function syncCalloutLabel(el, dir) {
+  if (!el.matches?.('aside.callout')) return;
+  const titleEl = el.querySelector?.('.callout-title');
+  if (!titleEl) return;
+  const current = (titleEl.textContent || '').trim();
+  if (!KNOWN_CALLOUT_TEXTS.has(current)) return;
+  for (const [cls, labels] of Object.entries(CALLOUT_LABELS)) {
+    if (el.classList?.contains(cls)) {
+      const target = labels[dir === 'ltr' ? 'ltr' : 'rtl'];
+      if (titleEl.textContent !== target) titleEl.textContent = target;
+      break;
+    }
+  }
+}
+
 /**
  * Stamp `dir="ltr"` / `dir="rtl"` on blocks, lists, tables, and the root container.
  */
@@ -62,7 +86,9 @@ export function applyBidi(root, fallbackDir = 'rtl') {
   if (!root?.querySelectorAll) return;
 
   for (const el of root.querySelectorAll(BLOCK_SEL)) {
-    applyDir(el, resolveDir(el));
+    const dir = resolveDir(el);
+    applyDir(el, dir);
+    syncCalloutLabel(el, dir || fallbackDir);
   }
 
   for (const list of root.querySelectorAll('ul, ol')) {

@@ -2,6 +2,13 @@
 
 All notable changes to **DocLoom** are documented in this file. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.5.0] — 2026-11-28
+
+### Added
+- **Cross-Platform Node.js CLI (`bin/docloom.mjs`, `package.json#bin`, `tests/cli-bin.test.mjs`)**: Added zero-dependency `docloom build <input.md> [-o output.html] [--theme <id>] [--title <text>]` and `docloom serve [--port 7123]` commands for headless bidirectional HTML compilation and cross-platform server startup (closes `#4`).
+- **Bidirectional Callout Badge & Brand Switcher Localization (`src/js/content/bidi.js`, `src/js/brand/brand-ui.js`, `src/js/core/i18n.js`)**: Automatically adapts default callout titles (`Note`/`Tip`/`Important`/`Warning`/`Caution` vs. Persian labels) to each callout's resolved script direction and localizes the default brand switcher and clipboard paste hints in English mode.
+- **Side-by-Side Live Studio Screenshots (`docs/assets/docloom-studio-en.png`, `docs/assets/docloom-studio-fa.png`)**: Added high-DPI English (`LTR`) and Persian (`RTL`) studio previews to `README.md`.
+
 ## [1.4.1] — 2026-11-28
 
 ### Added

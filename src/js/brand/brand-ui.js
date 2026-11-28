@@ -2,12 +2,13 @@
 import { store } from '../core/store.js';
 import { $, $$, el } from '../core/dom.js';
 import { notify } from '../core/notify.js';
+import { t } from '../core/i18n.js';
 import { toFaDigits as fa } from '../content/persian.js';
 import { palette } from '../ui/palette.js';
 import { openModal, confirmDialog } from '../ui/modal.js';
 import { loadImageData } from '../editor/images.js';
 import { brands, applyBrand } from './brands.js';
-import { BRAND_THEMES, normalizeBrand, validateBrand, newBrandId } from './brand-model.js';
+import { BRAND_THEMES, SEED_NAME, normalizeBrand, validateBrand, newBrandId } from './brand-model.js';
 import { QR_KINDS, QR_POSITIONS } from './qr.js';
 
 const IMAGES = [
@@ -139,18 +140,26 @@ export function openBrandManager() {
 }
 
 // ---------- switcher ----------
+function displayBrandName(b, lang = store.get('lang')) {
+  if (!b) return t('defaultBrand', lang);
+  if (lang !== 'fa' && b.name === SEED_NAME) return t('seedBrandEn', lang);
+  return b.name || t('defaultBrand', lang);
+}
+
 function paintSwitcher() {
+  const lang = store.get('lang');
   const cur = brands.current();
-  $('#brandName').textContent = cur ? cur.name : 'برند';
-  $('#brandBtn').title = cur ? `برند سند: ${cur.name}` : 'انتخاب برند سند';
+  const label = displayBrandName(cur, lang);
+  $('#brandName').textContent = label;
+  $('#brandBtn').title = cur ? `${t('docBrandLabel', lang)}: ${label}` : t('selectBrandTitle', lang);
   const menu = $('#brandMenu');
   menu.replaceChildren(
-    el('p', { class: 'menu-label', text: 'برند این سند' }),
+    el('p', { class: 'menu-label', text: t('brandMenuTitle', lang) }),
     ...brands.all().map((b) =>
       el('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(b.id === store.get('brandId')), onclick: () => choose(b) },
-        el('span', { text: b.name }), b.id === store.get('brandId') ? el('em', { text: '✓' }) : null)),
+        el('span', { text: displayBrandName(b, lang) }), b.id === store.get('brandId') ? el('em', { text: '✓' }) : null)),
     el('div', { class: 'sep thin' }),
-    el('button', { type: 'button', role: 'menuitem', onclick: () => (setOpen(false), openBrandManager()) }, el('span', { text: 'مدیریت برندها…' })),
+    el('button', { type: 'button', role: 'menuitem', onclick: () => (setOpen(false), openBrandManager()) }, el('span', { text: t('manageBrandsMenu', lang) })),
   );
 }
 
@@ -189,7 +198,7 @@ export function initBrandUI() {
     else if (e.key === 'ArrowDown') (e.preventDefault(), items[(i + 1) % items.length].focus());
     else if (e.key === 'ArrowUp') (e.preventDefault(), items[(i - 1 + items.length) % items.length].focus());
   });
-  for (const k of ['brands:changed', 'brandId', 'docId']) store.on(k, paintSwitcher);
+  for (const k of ['brands:changed', 'brandId', 'docId', 'lang']) store.on(k, paintSwitcher);
   store.on('brands:changed', refreshCommands);
   paintSwitcher();
   refreshCommands();
