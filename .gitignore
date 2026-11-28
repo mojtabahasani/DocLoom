@@ -12,6 +12,7 @@ tests/صبا/
 
 # Arena sketches: ideas only, never built from, never committed.
 Sample-arena/
+.npmrc
 
 # Local campaign and work tracking (kept private)
 docs/work/
