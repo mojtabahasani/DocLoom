@@ -106,6 +106,32 @@ test('xlsx: shared strings, inline strings, sheet name and numbers', () => {
   assert.equal(rows[2][4], 'یادداشت');
 });
 
+test('xlsx: grouped headers align to their leaf columns without rewriting raw cells', () => {
+  const inline = (ref, text) => `<c r="${ref}" t="inlineStr"><is><t>${text}</t></is></c>`;
+  const xml = SHEET_XML([
+    [inline('A1', 'Date'), inline('B1', 'Amounts'), inline('D1', 'Balance')],
+    [inline('B2', 'Debit'), inline('C2', 'Credit')],
+    [inline('A3', '1405/05/11'), nCell('B3', 30), nCell('C3', 120), nCell('D3', 1090)],
+  ]).replace(
+    '</worksheet>',
+    '<mergeCells><mergeCell ref="A1:A2"/><mergeCell ref="B1:C1"/><mergeCell ref="D1:D2"/>' +
+    '<mergeCell ref="XFE1:XFE2"/><mergeCell ref="A1048576:A1048577"/><mergeCell ref="D3:A2"/>' +
+    '<mergeCell ref="A0:A1"/></mergeCells></worksheet>',
+  );
+  const [sheet] = readWorkbook(zipSync({ 'xl/worksheets/sheet1.xml': strToU8(xml) }), 'grouped.xlsx').sheets;
+  assert.deepEqual(sheet.merges, [
+    { top: 0, left: 0, bottom: 1, right: 0 },
+    { top: 0, left: 1, bottom: 0, right: 2 },
+    { top: 0, left: 3, bottom: 1, right: 3 },
+  ]);
+  assert.deepEqual(sheet.rows[1], [null, 'Debit', 'Credit']);
+  assert.equal(parseStatement(sheet.rows).ok, false);
+  const statement = parseStatement(sheet.rows, { merges: sheet.merges });
+  assert.equal(statement.headerIndex, 1);
+  assert.deepEqual(statement.columns, { date: 0, withdraw: 1, deposit: 2, balance: 3 });
+  assert.deepEqual(statement.records.map(({ deposit, withdraw, balance }) => [deposit, withdraw, balance]), [[120, 30, 1090]]);
+});
+
 test('SpreadsheetML named .xls is read, not mistaken for a binary workbook', () => {
   const xml = `<?xml version="1.0"?><Workbook xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
     <Worksheet ss:Name="Sheet1"><Table>
@@ -214,6 +240,203 @@ test('a statement parses: amounts, dates, a dropped total row, and recomputed su
   assert.equal(s.closing, 194310258);
   assert.equal(s.from.text, '1405/06/05');
 });
+
+
+const groupedMoney = ({ date, description, money, amount, balance }, leaf) => ({
+  rows: [
+    [date, description, money, null, balance],
+    [null, null, leaf, amount, null],
+    ['1405/05/11', 'Synthetic transfer', leaf === amount ? 25 : '0001', 30, 1020],
+  ],
+  merges: [
+    { top: 0, left: 0, bottom: 1, right: 0 },
+    { top: 0, left: 1, bottom: 1, right: 1 },
+    { top: 0, left: 2, bottom: 0, right: 3 },
+    { top: 0, left: 4, bottom: 1, right: 4 },
+  ],
+});
+
+for (const { date, description, credit, debit, amount, balance } of [
+  { date: 'Date', description: 'Description', credit: 'Credit', debit: 'Debit', amount: 'Amount', balance: 'Balance' },
+  { date: 'تاریخ', description: 'شرح', credit: 'واریز', debit: 'برداشت', amount: 'مبلغ', balance: 'مانده' },
+]) {
+  for (const [money, field] of [[credit, 'deposit'], [debit, 'withdraw']]) {
+    test(`a ${money} group with two candidate amount columns blocks the report`, () => {
+      const { rows, merges } = groupedMoney({ date, description, money, amount, balance }, amount);
+      const statement = parseStatement(rows, { merges });
+      assert.equal(statement.ok, false);
+      assert.equal(statement.reason, 'ambiguous-amount-columns');
+      assert.deepEqual(statement.records, []);
+    });
+
+    test(`a one-sided statement with a single grouped ${money} amount remains valid`, () => {
+      const { rows, merges } = groupedMoney({ date, description, money, amount, balance }, 'Code');
+      const statement = parseStatement(rows, { merges });
+      assert.equal(statement.ok, true);
+      assert.equal(statement.columns[field], 3);
+      assert.equal(statement.records[0][field], 30);
+      assert.equal(statement.records[0][field === 'deposit' ? 'withdraw' : 'deposit'], 0);
+    });
+  }
+}
+
+
+test('a uniquely named amount column resolves a grouped header', () => {
+  const labels = { date: 'Date', description: 'Description', money: 'Credit', amount: 'Amount', balance: 'Balance' };
+  const { rows, merges } = groupedMoney(labels, 'Credit');
+  rows[2][2] = 25;
+  const statement = parseStatement(rows, { merges });
+  assert.equal(statement.ok, true);
+  assert.equal(statement.columns.deposit, 2);
+  assert.equal(statement.records[0].deposit, 25);
+});
+
+test('an ambiguous one-sided worksheet still gives the amount error when no header scores', () => {
+  const labels = { date: 'Date', description: null, money: 'Credit', amount: 'Amount', balance: 'Balance' };
+  const { rows, merges } = groupedMoney(labels, 'Amount');
+  const statement = parseStatement(rows, { merges });
+  assert.equal(statement.headerIndex, -1);
+  assert.equal(statement.reason, 'ambiguous-amount-columns');
+});
+
+
+for (const code of ['0001', 1]) {
+  test(`a merged Credit heading cannot assign an unresolved column from the cell value (${typeof code})`, () => {
+    const labels = { date: 'Date', description: 'Description', money: 'Credit', amount: 'Value', balance: 'Balance' };
+    const { rows, merges } = groupedMoney(labels, 'Code');
+    rows[2][2] = code;
+    const statement = parseStatement(rows, { merges });
+    assert.equal(statement.ok, false);
+    assert.equal(statement.reason, 'ambiguous-amount-columns');
+    assert.deepEqual(statement.records, []);
+  });
+}
+
+test('a generic Amounts group cannot choose between two explicit Credit columns', () => {
+  const rows = [
+    ['Date', 'Description', 'Amounts', null, null, 'Balance'],
+    [null, null, 'Credit', 'Credit', 'Debit', null],
+    ['1405/05/11', 'Synthetic transfer', 25, 30, 10, 1020],
+  ];
+  const merges = [
+    { top: 0, left: 0, bottom: 1, right: 0 },
+    { top: 0, left: 1, bottom: 1, right: 1 },
+    { top: 0, left: 2, bottom: 0, right: 4 },
+    { top: 0, left: 5, bottom: 1, right: 5 },
+  ];
+  const statement = parseStatement(rows, { merges });
+  assert.equal(statement.ok, false);
+  assert.equal(statement.reason, 'ambiguous-amount-columns');
+  assert.deepEqual(statement.records, []);
+});
+
+test('a generic amount group needs an identified role for its amount columns', () => {
+  const labels = { date: 'Date', description: 'Description', money: 'Amounts', amount: 'Value', balance: 'Balance' };
+  const { rows, merges } = groupedMoney(labels, 'Code');
+  assert.equal(parseStatement(rows, { merges }).reason, 'ambiguous-amount-columns');
+  rows[1][2] = 'Credit';
+  rows[1][3] = 'Amount';
+  assert.equal(parseStatement(rows, { merges }).reason, 'ambiguous-amount-columns');
+});
+
+test('two separately grouped Credit amounts still make the real header ambiguous', () => {
+  const rows = [
+    ['Date', 'Description', 'Credit', null, 'Credit', null, 'Balance'],
+    [null, null, 'Code', 'Amount', 'Amount', 'Description', null],
+    ['1405/05/11', 'Synthetic transfer', '0001', 25, 30, 'Second amount', 1020],
+  ];
+  const merges = [
+    { top: 0, left: 0, bottom: 1, right: 0 },
+    { top: 0, left: 1, bottom: 1, right: 1 },
+    { top: 0, left: 2, bottom: 0, right: 3 },
+    { top: 0, left: 4, bottom: 0, right: 5 },
+    { top: 0, left: 6, bottom: 1, right: 6 },
+  ];
+  const statement = parseStatement(rows, { merges });
+  assert.equal(statement.ok, false);
+  assert.equal(statement.reason, 'ambiguous-amount-columns');
+});
+
+test('mixed named and generic groups resolve distinct monetary columns', () => {
+  const rows = [
+    ['Date', 'Description', 'Credit', null, 'Amounts', null, 'Balance'],
+    [null, null, 'Code', 'Amount', 'Debit', 'Reference', null],
+    ['1405/05/11', 'Synthetic transfer', 1, 30, 10, '0001', 1020],
+  ];
+  const merges = [
+    { top: 0, left: 0, bottom: 1, right: 0 },
+    { top: 0, left: 1, bottom: 1, right: 1 },
+    { top: 0, left: 2, bottom: 0, right: 3 },
+    { top: 0, left: 4, bottom: 0, right: 5 },
+    { top: 0, left: 6, bottom: 1, right: 6 },
+  ];
+  const statement = parseStatement(rows, { merges });
+  assert.equal(statement.ok, true);
+  assert.deepEqual(statement.columns, { date: 0, desc: 1, deposit: 3, withdraw: 4, track: 5, balance: 6 });
+  assert.equal(statement.records[0].deposit, 30);
+  assert.equal(statement.records[0].withdraw, 10);
+});
+
+test('a grouped header keeps the standalone columns beside the group', () => {
+  const rows = [
+    ['Date', 'Description', 'Amounts', null, 'Balance'],
+    [null, null, 'Credit', 'Debit'],
+    ['1405/05/11', 'Synthetic transfer', 30, 10, 1020],
+  ];
+  const merges = [{ top: 0, left: 2, bottom: 0, right: 3 }];
+  const statement = parseStatement(rows, { merges });
+  assert.equal(statement.ok, true);
+  assert.equal(statement.headerIndex, 1);
+  assert.deepEqual(statement.columns, { date: 0, desc: 1, deposit: 2, withdraw: 3, balance: 4 });
+  assert.deepEqual(statement.records.map(({ deposit, withdraw, balance }) => [deposit, withdraw, balance]), [[30, 10, 1020]]);
+});
+
+for (const { date, description, credit, debit, balance, amount, code, sublabels } of [
+  { date: 'Date', description: 'Description', credit: 'Credit', debit: 'Debit', balance: 'Balance',
+    amount: 'Amount', code: 'Code', sublabels: ['USD', 'Value', 'Reference'] },
+  { date: 'تاریخ', description: 'شرح', credit: 'واریز', debit: 'برداشت', balance: 'مانده',
+    amount: 'مبلغ', code: 'کد', sublabels: ['ریال', 'ارزش', 'پیگیری'] },
+]) {
+  for (const [group, standalone] of [[credit, debit], [debit, credit]]) {
+    const groupedCredit = group === credit;
+    const merges = [{ top: 0, left: 2, bottom: 0, right: 3 }];
+    const rowsWith = (leaf) => [
+      // Omit the separate balance column for the conflicting-role case.
+      [date, description, group, null, standalone, leaf === balance ? null : balance],
+      [null, null, code, amount, leaf, null],
+      ['1405/05/11', 'Synthetic transfer', '0001', groupedCredit ? 30 : 10, groupedCredit ? 10 : 30, 1020],
+    ];
+
+    for (const [leaf, detail] of [[amount, 'generic'], [standalone, 'explicit']]) {
+      test(`a standalone ${standalone} heading keeps a valid ${detail} amount leaf`, () => {
+        const rows = rowsWith(leaf);
+        const raw = structuredClone(rows);
+        const statement = parseStatement(rows, { merges });
+        assert.equal(statement.ok, true);
+        assert.equal(statement.headerIndex, 1);
+        assert.deepEqual(statement.columns, {
+          date: 0, desc: 1, deposit: groupedCredit ? 3 : 4, withdraw: groupedCredit ? 4 : 3, balance: 5,
+        });
+        assert.deepEqual(statement.records.map((record) => ({
+          credit: record.deposit, debit: record.withdraw, balance: record.balance, code: record.extra[code],
+        })), [{ credit: 30, debit: 10, balance: 1020, code: '0001' }]);
+        assert.deepEqual(rows, raw);
+      });
+    }
+
+    for (const sublabel of [...sublabels, balance]) {
+      test(`an unresolved standalone ${standalone} sublabel (${sublabel}) blocks import`, () => {
+        const rows = rowsWith(sublabel);
+        const raw = structuredClone(rows);
+        const statement = parseStatement(rows, { merges });
+        assert.equal(statement.ok, false);
+        assert.equal(statement.reason, 'ambiguous-amount-columns');
+        assert.deepEqual(statement.records, []);
+        assert.deepEqual(rows, raw);
+      });
+    }
+  }
+}
 
 test('an account number repeated on every row becomes metadata, not a column', () => {
   const st = parseStatement(

@@ -50,7 +50,9 @@ export function matchField(header) {
  * Returns { index, score } with index -1 when the sheet is not a statement.
  */
 // Refah's longest preamble puts the header on row 15, so the scan has to reach well past it.
-export function findHeaderRow(rows, { scan = 30 } = {}) {
+const HEADER_SCAN = 30;
+
+export function findHeaderRow(rows, { scan = HEADER_SCAN, parents } = {}) {
   let best = { index: -1, score: 0 };
   const limit = Math.min(rows.length, scan);
   for (let i = 0; i < limit; i++) {
@@ -58,8 +60,8 @@ export function findHeaderRow(rows, { scan = 30 } = {}) {
     if (cells.length < 3) continue;
     const lower = cells.map((c) => c.toLowerCase());
     const score = SIGNALS.filter((s) => lower.some((c) => c.includes(s))).length;
-    // A later row only wins on a strictly better score, so the topmost real header is kept.
-    if (score > best.score) best = { index: i, score };
+    // Ties keep the first row unless this is a leaf header of that row.
+    if (score > best.score || (score === best.score && parents?.get(i)?.has(best.index))) best = { index: i, score };
   }
   return best.score >= 3 ? best : { index: -1, score: best.score };
 }
@@ -76,6 +78,106 @@ export function mapColumns(headerRow) {
     else extras.push({ index: i, label });
   });
   return { map, extras };
+}
+
+const MONEY_FIELDS = new Set(['deposit', 'withdraw', 'balance']);
+const GENERIC_AMOUNT = /^(amount|مبلغ)$/i;
+const GENERIC_AMOUNT_GROUP = /^(amounts?|مبلغ|مبالغ)$/i;
+
+function hasDuplicateMoneyColumns(row) {
+  const seen = new Set();
+  for (const label of row) {
+    const field = matchField(label);
+    if (!MONEY_FIELDS.has(field)) continue;
+    if (seen.has(field)) return true;
+    seen.add(field);
+  }
+  return false;
+}
+
+/** Project only eligible header labels into candidate rows. Never fill worksheet cells. */
+function statementHeaders(rows, merges) {
+  const headers = rows.slice(0, HEADER_SCAN);
+  const copied = new Set();
+  const parents = new Map();
+  const horizontal = new Map();
+  const ambiguousRows = new Set();
+  const set = (row, col, value) => {
+    if (!copied.has(row)) {
+      headers[row] = [...(headers[row] || [])];
+      copied.add(row);
+    }
+    headers[row][col] = value;
+  };
+
+  for (const { top, left, bottom, right } of merges) {
+    if (bottom >= headers.length) continue;
+    const anchor = rows[top]?.[left];
+    const field = matchField(anchor);
+    if (left === right) {
+      // Date, description and other row-spanning labels belong alongside the leaf headers.
+      if (field && bottom > top && !key(rows[bottom]?.[left])) set(bottom, left, anchor);
+      continue;
+    }
+    if (!horizontal.has(top)) horizontal.set(top, []);
+    horizontal.get(top).push({ left, right });
+
+    const childRow = bottom + 1;
+    const children = childRow < headers.length ? (rows[childRow] || []).slice(left, right + 1) : [];
+    const childFields = children.map(matchField);
+    const named = MONEY_FIELDS.has(field);
+    const generic = GENERIC_AMOUNT_GROUP.test(key(anchor));
+    const hasMoneyChild = childFields.some((child) => MONEY_FIELDS.has(child));
+    if (!named && !generic && !hasMoneyChild) continue;
+
+    if (named) {
+      const explicit = [];
+      const amounts = [];
+      children.forEach((label, index) => {
+        if (childFields[index] === field) explicit.push(left + index);
+        else if (GENERIC_AMOUNT.test(key(label))) amounts.push(left + index);
+      });
+      const candidates = explicit.length ? explicit : amounts;
+      if (candidates.length !== 1) {
+        ambiguousRows.add(top);
+        ambiguousRows.add(childRow);
+      } else if (!explicit.length) {
+        set(childRow, candidates[0], anchor);
+      }
+      // A spanning label describes the group, not the cell underneath its left edge.
+      set(top, left, null);
+    } else if (!hasMoneyChild || children.some((label) => GENERIC_AMOUNT.test(key(label)))) {
+      ambiguousRows.add(top);
+      ambiguousRows.add(childRow);
+    }
+    if (!parents.has(childRow)) parents.set(childRow, new Set());
+    parents.get(childRow).add(top);
+  }
+
+  for (const [childRow, parentRows] of parents) {
+    if (childRow < headers.length) {
+      // A named column beside a horizontal group may occupy only the top header row.
+      for (const parent of parentRows) {
+        const spans = horizontal.get(parent);
+        headers[parent]?.forEach((label, col) => {
+          const field = matchField(label);
+          if (!field || spans.some(({ left, right }) => left <= col && col <= right)) return;
+          const leaf = key(headers[childRow]?.[col]);
+          const money = MONEY_FIELDS.has(field);
+          if (!leaf || (money && GENERIC_AMOUNT.test(leaf))) {
+            set(childRow, col, label);
+          } else if (money && matchField(leaf) !== field) {
+            // A different or unknown label cannot silently replace an explicit money role.
+            ambiguousRows.add(childRow);
+          }
+        });
+      }
+    }
+    if (!ambiguousRows.has(childRow) && !hasDuplicateMoneyColumns(headers[childRow] || [])) continue;
+    ambiguousRows.add(childRow);
+    for (const parent of parentRows) ambiguousRows.add(parent);
+  }
+  return { headers, parents, ambiguousRows };
 }
 
 const META = [
@@ -131,12 +233,15 @@ const TOTAL_RE = /جمع|مجموع|total/i;
  * parseStatement(rows) -> { ok, reason?, headerIndex, columns, extras, meta, records, dropped }
  * `records` keep their source row index so the UI can point at the original line.
  */
-export function parseStatement(rows, { sort = 'asc' } = {}) {
-  const header = findHeaderRow(rows);
-  if (header.index < 0) {
-    return { ok: false, reason: 'no-header', headerIndex: -1, columns: {}, extras: [], meta: {}, records: [], dropped: { blank: 0, total: 0 } };
+export function parseStatement(rows, { sort = 'asc', merges = [] } = {}) {
+  const { headers, parents, ambiguousRows } = merges.length ? statementHeaders(rows, merges) : { headers: rows };
+  const header = findHeaderRow(headers, { parents });
+  const ambiguous = ambiguousRows?.has(header.index) || (header.index < 0 && ambiguousRows?.size > 0);
+  if (ambiguous || header.index < 0) {
+    const reason = ambiguous ? 'ambiguous-amount-columns' : 'no-header';
+    return { ok: false, reason, headerIndex: header.index, columns: {}, extras: [], meta: {}, records: [], dropped: { blank: 0, total: 0 } };
   }
-  const headerRow = rows[header.index] || [];
+  const headerRow = headers[header.index] || [];
   const { map, extras } = mapColumns(headerRow);
   const meta = readMeta(rows, header.index);
 
